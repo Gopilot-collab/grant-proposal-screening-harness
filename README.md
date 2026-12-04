@@ -11,6 +11,10 @@
 ## 仓库结构
 
 ```
+├─ audit2_0/                  自建基金申请书审核流水线（audit2.0）：49 条规则的
+│                             6 模块化审查（preprocess/pipeline/postprocess），
+│                             Web UI + API，批量评测 runner；密钥经 .env 注入
+│                             （仓库不含 .env，模板见 .env.example）
 ├─ harness2/                  13k 行框架：求解器执行、递归改进谱系（seq/agg）、
 │                             库管理、judge 判分、盲选选择器（论文 §3.2）
 │   ├─ harness2/              核心 Python 包
