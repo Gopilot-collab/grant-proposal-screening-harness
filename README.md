@@ -60,12 +60,17 @@
 
 ### 快速开始：审你自己的申报书（3 行命令）
 
-提交**申报书 PDF + 大模型提供方 + API key** 即可，无需手工渲染文本、无需建任务目录：
+提交**申报书 PDF + 大模型提供商 provider + API key** 即可，无需手工渲染文本、无需建任务目录：
 
 ```bash
 cd audit2_0 && uv sync && cd ..          # 安装依赖（或 pip install openai pypdf pymupdf httpx）
 
+# 内置提供商（混元 / 豆包 / 阿里）
 python screen.py --pdf 你的申报书.pdf --provider ali --api-key sk-xxx
+
+# 任意 OpenAI 兼容提供商（DeepSeek / 智谱 / Moonshot / OpenAI / xAI / 硅基流动 …）
+python screen.py --pdf 你的申报书.pdf --provider custom \
+    --base-url https://api.deepseek.com --model deepseek-chat --api-key sk-xxx
 ```
 
 一条命令完成：PDF 前处理（抽文本 / 分章 / 图像检测）→ 6 模块 × 49 条规则 prompt → 大模型逐条判定（`符合` / `不符合` + 证据定位 + 缺陷说明）→ 终端输出 JSON。加 `--out report.json` 落盘。
@@ -74,13 +79,24 @@ python screen.py --pdf 你的申报书.pdf --provider ali --api-key sk-xxx
 
 | 参数 | 说明 |
 |---|---|
-| `--provider` | `hunyuan` / `doubao` / `ali` / `local`（OpenAI 兼容本地端点）；默认 `hunyuan` |
-| `--api-key` | 对应提供方的 API key（也可用环境变量，键名见 `audit2_0/README.md`） |
-| `--model` | 覆盖默认模型名（如 `glm-5.2`、`qwen3.8-max`、`doubao-seed-2-1-pro-260628`） |
-| `--base-url` | 自定义 OpenAI 兼容端点（`local` / `ali` 提供方） |
+| `--provider` | 大模型提供商：内置 `hunyuan` / `doubao` / `ali`；`custom` = **任意 OpenAI 兼容厂商**（国内外均可，配 `--base-url` + `--model`）；`local` = OpenAI 兼容本地端点。默认 `hunyuan` |
+| `--api-key` | 对应提供商的 API key（也可用环境变量，键名见 `audit2_0/README.md`） |
+| `--model` | 覆盖默认模型名（如 `glm-5.2`、`qwen3.8-max`、`deepseek-chat`） |
+| `--base-url` | 提供商的 OpenAI 兼容端点（`custom` / `local` / `ali`） |
 | `--out` / `--item-id` | 结果 JSON 落盘路径 / 任务标识 |
 | `--dry-prompt` | 只跑前处理与 prompt 生成，不调用 LLM（自检） |
 | `--export-task DIR` | 把 PDF 打包成 harness2 任务目录（见下） |
+
+`custom` 提供商的常用端点速查（以各厂商最新文档为准）：
+
+| 提供商 | `--base-url` | 示例 `--model` |
+|---|---|---|
+| DeepSeek | `https://api.deepseek.com` | `deepseek-chat` |
+| 智谱 AI | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-plus` |
+| Moonshot（Kimi） | `https://api.moonshot.cn/v1` | `kimi-k2-0711-preview` |
+| OpenAI | `https://api.openai.com/v1` | `gpt-4o` |
+| xAI | `https://api.x.ai/v1` | `grok-4` |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | `deepseek-ai/DeepSeek-V3` |
 
 复核策略：按票型从 3/3 到 1/3 排序复核"不符合"条目（论文 §4.2：3/3 票型多报约 75% 为真缺陷，1/3 接近噪声）。跑 3 次取多数票即可实现投票（`scripts_evaluation/consistency_metrics.py` 提供三票一致性与多数票口径）。
 

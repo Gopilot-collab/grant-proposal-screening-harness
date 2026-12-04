@@ -3,6 +3,7 @@ import os
 from collections.abc import Awaitable, Callable
 
 from model.ali import ALI_MODEL, aliAPI
+from model.custom import CUSTOM_MODEL, customAPI
 from model.doubao import DOUBAO_MODEL, doubaoAPI
 from model.hunyuan import HUNYUAN_MODEL, hunyuanAPI
 from model.local import LOCAL_MODEL, localAPI
@@ -13,6 +14,7 @@ PROVIDERS: dict[str, LLMCallable] = {
     "hunyuan": hunyuanAPI,
     "doubao": doubaoAPI,
     "ali": aliAPI,
+    "custom": customAPI,
     "local": localAPI,
 }
 
@@ -21,6 +23,7 @@ MODEL_NAMES: dict[str, str] = {
     "hunyuan": HUNYUAN_MODEL,
     "doubao": DOUBAO_MODEL,
     "ali": ALI_MODEL,
+    "custom": CUSTOM_MODEL,
     "local": LOCAL_MODEL,
 }
 

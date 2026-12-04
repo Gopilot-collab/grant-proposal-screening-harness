@@ -5,9 +5,11 @@
 接收 PDF 公开链接后，自动提取文本与图像前置事实，按 **49 条预设规则** 做二元符合性判定（`符合` / `不符合`），结果异步写入 SQLite，并可通过接口查询。
 
 > **仓库统一入口**：日常审查自己的申报书不必直接使用本目录的 FastAPI 服务——在**仓库根目录**用
-> `python screen.py --pdf 你的申报书.pdf --provider ali --api-key sk-xxx` 一键完成
-> （PDF + 大模型 + API key 即可，详见仓库根 README）。本目录是部署管线本体：
-> `screen.py`、FastAPI 服务与批量评测 runner 共用同一套前处理、prompt 与模型层。
+> `python screen.py --pdf 你的申报书.pdf --provider ali --api-key sk-xxx` 一键完成；任意 OpenAI
+> 兼容厂商（DeepSeek / 智谱 / Moonshot / OpenAI / xAI …）用 `--provider custom --base-url <厂商
+> OpenAI 兼容端点> --model <模型名>`（PDF + 大模型提供商 provider + API key 即可，详见仓库根
+> README）。本目录是部署管线本体：`screen.py`、FastAPI 服务与批量评测 runner 共用同一套
+> 前处理、prompt 与模型层。
 
 ---
 
@@ -15,7 +17,7 @@
 
 - **全自动 PDF 管线**：下载 → 截断 → 抽文本 + 图像检测 → 清洗 → 分章 → 生成 Prompt → 调用大模型 → 解析汇总
 - **二元符合性评审**：49 条规则统一输出 `符合` / `不符合`，不再打分；理由要求证据位置 + 原文 + 对照标准
-- **多模型 Provider**：通过环境变量切换 `hunyuan` / `doubao` / `ali`（默认混元）
+- **多模型 Provider**：通过环境变量切换 `hunyuan` / `doubao` / `ali` / `custom`（任意 OpenAI 兼容厂商）/ `local`（默认混元）
 - **双层并发控制**：
   - PDF 处理：最多 **5** 个 Worker 并行
   - LLM 调用：全局 **6** 个槽位的优先级信号量；按**提交顺序**优先让靠前的 PDF 先完成 API 调用（不抢占、不空转）
@@ -65,7 +67,7 @@ set AUDIT_LLM_PROVIDER=hunyuan
 export AUDIT_LLM_PROVIDER=hunyuan
 ```
 
-可选值：`hunyuan` | `doubao` | `ali`。
+可选值：`hunyuan` | `doubao` | `ali` | `custom` | `local`。
 
 **按 Provider 配置 API Key**：
 
@@ -74,6 +76,8 @@ export AUDIT_LLM_PROVIDER=hunyuan
 | `hunyuan`（默认） | 见 `model/hunyuan.py` | TokenHub OpenAI 兼容接口 |
 | `doubao`      | `DOUBAO_API_KEY`     | 火山引擎方舟               |
 | `ali`         | `DASHSCOPE_API_KEY`  | 阿里云兼容模式              |
+| `custom`      | `CUSTOM_API_KEY`     | 任意 OpenAI 兼容厂商，另需 `CUSTOM_BASE_URL` 与 `CUSTOM_MODEL`（如 DeepSeek / 智谱 / Moonshot / OpenAI / xAI / 硅基流动） |
+| `local`       | `LOCAL_API_KEY`（默认 `local`） | OpenAI 兼容本地端点（`LOCAL_BASE_URL` / `LOCAL_MODEL`） |
 
 服务启动时会在日志中打印当前默认 Provider。
 

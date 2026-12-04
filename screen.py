@@ -5,6 +5,10 @@
 用法（最简）:
     python screen.py --pdf 你的申报书.pdf --provider ali --api-key sk-xxx
 
+任意 OpenAI 兼容厂商（DeepSeek / 智谱 / Moonshot / OpenAI / xAI …）:
+    python screen.py --pdf 你的申报书.pdf --provider custom \
+        --base-url https://api.deepseek.com --model deepseek-chat --api-key sk-xxx
+
 常用:
     python screen.py --pdf a.pdf --provider ali --api-key k --model glm-5.2 --out report.json
     python screen.py --pdf a.pdf --provider local --base-url http://127.0.0.1:8000/v1
@@ -61,6 +65,9 @@ PROVIDER_ENV: dict[str, dict[str, str]] = {
     "hunyuan": {"key": "HUNYUAN_API_KEY", "model": "HUNYUAN_MODEL"},
     "doubao": {"key": "DOUBAO_API_KEY", "model": "DOUBAO_MODEL"},
     "ali": {"key": "DASHSCOPE_API_KEY", "model": "ALI_MODEL", "base_url": "ALI_BASE_URL"},
+    # 通用 OpenAI 兼容提供商：任意国内外厂商均可（DeepSeek / 智谱 / Moonshot /
+    # OpenAI / xAI / 硅基流动 …），配 --base-url + --model 使用。
+    "custom": {"key": "CUSTOM_API_KEY", "model": "CUSTOM_MODEL", "base_url": "CUSTOM_BASE_URL"},
     "local": {"key": "LOCAL_API_KEY", "model": "LOCAL_MODEL", "base_url": "LOCAL_BASE_URL"},
 }
 
@@ -103,15 +110,16 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--provider",
         default=None,
-        help="大模型提供方: hunyuan / doubao / ali / local（OpenAI 兼容本地端点）；"
-        "默认取环境变量 AUDIT_LLM_PROVIDER，再默认 hunyuan",
+        help="大模型提供商 provider: hunyuan / doubao / ali / custom / local；"
+        "custom = 任意 OpenAI 兼容厂商（国内外均可，配 --base-url + --model）；"
+        "local = OpenAI 兼容本地端点；默认取环境变量 AUDIT_LLM_PROVIDER，再默认 hunyuan",
     )
     parser.add_argument("--api-key", default=None, help="对应提供方的 API key（等效环境变量见 audit2_0/README）")
     parser.add_argument("--model", default=None, help="覆盖默认模型名（如 glm-5.2、qwen3.8-max）")
     parser.add_argument(
         "--base-url",
         default=None,
-        help="自定义 OpenAI 兼容端点（仅 local / ali 提供方支持）",
+        help="自定义 OpenAI 兼容端点（custom / local / ali 提供商支持）",
     )
     parser.add_argument("--item-id", default=None, help="任务标识（默认取 PDF 文件名主干）")
     parser.add_argument("--out", default=None, help="结果 JSON 落盘路径")
