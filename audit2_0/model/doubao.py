@@ -11,7 +11,8 @@ from model.params import build_completion_kwargs, create_completion
 logger = logging.getLogger("PDF-Audit-API")
 
 DOUBAO_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3"
-DOUBAO_MODEL = "doubao-seed-2-1-pro-260628"
+# 模型名可经环境变量覆盖（供仓库根 screen.py 的 --model 参数使用）。
+DOUBAO_MODEL = os.environ.get("DOUBAO_MODEL", "doubao-seed-2-1-pro-260628")
 
 _doubao_client = None
 

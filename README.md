@@ -11,6 +11,8 @@
 ## 仓库结构
 
 ```
+├─ screen.py                  统一入口：PDF + 大模型 + API key 一键 49 条规则
+│                             审查；--export-task 导出 harness2 任务目录
 ├─ audit2_0/                  自建基金申请书审核流水线（audit2.0）：49 条规则的
 │                             6 模块化审查（preprocess/pipeline/postprocess），
 │                             Web UI + API，批量评测 runner；密钥经 .env 注入
@@ -23,7 +25,7 @@
 │   ├─ tests/                 测试
 │   └─ third_party/           基准 runner 与补丁
 ├─ rules/
-│   ├─ RULES.txt              49 条形式审查规则（脱敏版）
+│   ├─ RULES.txt              49 条形式审查规则（脱敏版，规则权威源）
 │   └─ TASK_INSTRUCTIONS.txt  求解器任务说明（脱敏版）
 ├─ rubrics/                   20 份任务的 RUBRICS（匿名化，逐条金标判定与权重）
 ├─ gold/                      版本化金标（匿名化）
@@ -31,6 +33,8 @@
 │   ├─ gold_labels_v4_anon.csv   + test4 争议 14 条裁决回填
 │   ├─ gold_labels_v5_anon.csv   + 训练集争议裁决（保守口径）
 │   └─ gold_labels_v6_anon.csv   + test4 残余争议 20 条回填（test4 争议全部裁决完毕）
+├─ tools/
+│   └─ check_rules_sync.py    规则一致性守护（rules/ ⇄ audit2_0 prompt，CI 可用）
 ├─ scripts_evaluation/        论文评测协议的脚本化实现（见下）
 └─ README.md
 ```
@@ -54,16 +58,71 @@
 
 ## 使用方式
 
-### 直接复用（审你自己的申请书）
+### 快速开始：审你自己的申报书（3 行命令）
 
-1. 将你的申报书 PDF 渲染为文本（逐页标记 `===== 第 N 页 =====`），命名 `proposal_text.txt`（附件对应 `appendix_text.txt`）；
-2. 把 `rules/RULES.txt`、`rules/TASK_INSTRUCTIONS.txt` 与文本放入任务目录；
-3. 按 `harness2/docs/SETUP.md` 装配求解器，得到 49 条规则的逐条判定、证据定位与缺陷说明；
-4. 复核策略：按票型从 3/3 到 1/3 排序复核"不符合"条目（论文 §4.2：3/3 票型多报约 75% 为真缺陷，1/3 接近噪声）。
+提交**申报书 PDF + 大模型提供方 + API key** 即可，无需手工渲染文本、无需建任务目录：
+
+```bash
+cd audit2_0 && uv sync && cd ..          # 安装依赖（或 pip install openai pypdf pymupdf httpx）
+
+python screen.py --pdf 你的申报书.pdf --provider ali --api-key sk-xxx
+```
+
+一条命令完成：PDF 前处理（抽文本 / 分章 / 图像检测）→ 6 模块 × 49 条规则 prompt → 大模型逐条判定（`符合` / `不符合` + 证据定位 + 缺陷说明）→ 终端输出 JSON。加 `--out report.json` 落盘。
+
+常用参数：
+
+| 参数 | 说明 |
+|---|---|
+| `--provider` | `hunyuan` / `doubao` / `ali` / `local`（OpenAI 兼容本地端点）；默认 `hunyuan` |
+| `--api-key` | 对应提供方的 API key（也可用环境变量，键名见 `audit2_0/README.md`） |
+| `--model` | 覆盖默认模型名（如 `glm-5.2`、`qwen3.8-max`、`doubao-seed-2-1-pro-260628`） |
+| `--base-url` | 自定义 OpenAI 兼容端点（`local` / `ali` 提供方） |
+| `--out` / `--item-id` | 结果 JSON 落盘路径 / 任务标识 |
+| `--dry-prompt` | 只跑前处理与 prompt 生成，不调用 LLM（自检） |
+| `--export-task DIR` | 把 PDF 打包成 harness2 任务目录（见下） |
+
+复核策略：按票型从 3/3 到 1/3 排序复核"不符合"条目（论文 §4.2：3/3 票型多报约 75% 为真缺陷，1/3 接近噪声）。跑 3 次取多数票即可实现投票（`scripts_evaluation/consistency_metrics.py` 提供三票一致性与多数票口径）。
+
+### 与 harness2 的衔接（复现论文工作流）
+
+`screen.py` 同时是部署管线与训练框架之间的桥。把你的申报书打包成 harness2 任务目录：
+
+```bash
+python screen.py --pdf 你的申报书.pdf --export-task tasks/my_doc
+# 生成 tasks/my_doc/task_folder/{proposal_text.txt, appendix_text.txt,
+#                                RULES.txt, TASK_INSTRUCTIONS.txt, 原PDF}
+```
+
+之后按 `harness2/docs/SETUP.md` 装配求解器（可挂载论文中学到的 harness 库）对该任务跑 49 条规则判定，与部署管线共用同一套规则编号（1–49）与证据定位格式。这一步免去了旧流程中"手工渲染文本 / 命名文件 / 建任务目录"的全部步骤。
 
 ### 复现论文数字
 
 需要任务数据（doc01–doc20 的申报书文本渲染）——邮件联系作者按申请提供；配合本仓库的金标版本链（v3→v6）与 `scripts_evaluation/` 即可复现全部表格与图。
+
+## 架构与耦合关系
+
+```
+申报书 PDF ──▶ audit2_0（部署管线）                     ──▶ 49 条判定 JSON
+                前处理 → 6 模块 prompt → LLM
+                     │ --export-task（任务目录导出）
+                     ▼
+                harness2（训练 / 递归改进框架）           ──▶ 学到的 harness 库
+                     │                                       （部署期挂载回求解器）
+                     │ 共享 49 条规则权威源 rules/
+                     ▼
+                scripts_evaluation（评测协议：判分 / 一致性 / 金标链 / IAA）
+```
+
+两个子系统是**相互调用的整体**，不是并列的两个仓库：
+
+- **audit2_0 → harness2**：`screen.py --export-task` 用与部署管线相同的截断规则（正文至经费说明处、附件单独渲染、逐页标记）把任意 PDF 转成 harness2 任务，作为求解器的标准输入；
+- **harness2 → audit2_0**：训练期学到的 harness（系统提示 + 技能库）在部署期挂载给求解器，输出与 audit2_0 相同的 49 条逐条判定（同规则编号、同证据格式），可直接用 `scripts_evaluation/` 的判分与一致性脚本评测；
+- **`rules/` 是唯一规则权威源**：`tools/check_rules_sync.py` 守护 `rules/RULES.txt` 与 audit2_0 六个 prompt 模块的规则编号严格一致（恰好 49 条、模块划分 12/5/9/7/8/8），不一致即非零退出，可挂 CI 或 pre-commit。
+
+```bash
+python tools/check_rules_sync.py   # 规则一致性守护（CI 可用）
+```
 
 ### 适用边界（重要）
 
