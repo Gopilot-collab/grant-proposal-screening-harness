@@ -1,0 +1,32 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Secrets：API key 等绝不能进版本库
+.env
+.env.*
+!.env.example
+
+# Virtual environments
+.venv
+/temp
+.trae
+audit.db
+/output
+/eval/runs/*
+!/eval/runs/.gitkeep
+/eval/worksheets/*
+!/eval/worksheets/.gitkeep
+/eval/reports/*
+!/eval/reports/.gitkeep
+/eval
+
+# 本地上传与运行产物
+uploads/
+runs/
+*.dry.json
+module_*.txt
